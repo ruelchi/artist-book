@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>藝術家之書｜正方體作品盒</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Times New Roman", "DFKai-SB", "BiauKai", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 45%, #2b2927 0%, #161514 70%, #0f0e0d 100%);
+      color: #f0ebe3;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 16px 28px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    header {
+      text-align: center;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    header h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.2em;
+      font-weight: 500;
+      color: #f3ece1;
+      line-height: 1.3;
+    }
+    header .meta {
+      font-size: 0.86rem;
+      color: #c8b698;
+      margin-top: 6px;
+      letter-spacing: 0.08em;
+    }
+    header .hint {
+      font-size: 0.8rem;
+      color: #8c857b;
+      margin-top: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    /* 3D 舞台 */
+    .stage {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .scene {
+      width: 240px;
+      height: 240px;
+      perspective: 1200px;
+      cursor: grab;
+    }
+    .scene:active { cursor: grabbing; }
+
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .face {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      transform-style: preserve-3d;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+
+    .layer {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    /* 外盒：純素面消光黑＋香檳金細框 */
+    .outer {
+      background: linear-gradient(145deg, #242220 0%, #171615 55%, #11100f 100%);
+      border: 1px solid rgba(208, 184, 144, 0.55);
+      box-shadow:
+        inset 0 0 0 10px transparent,
+        inset 0 0 0 11px rgba(208, 184, 144, 0.16),
+        inset 0 0 28px rgba(0, 0, 0, 0.65);
+      transform: translateZ(1px);
+    }
+
+    /* 內裡：閉合時完全隱藏，避免邊緣穿幫 */
+    .inner {
+      background: #222 center/cover no-repeat;
+      border: 2px solid rgba(208, 184, 144, 0.65);
+      transform: rotateY(180deg) translateZ(1px);
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+    .cube.open .inner {
+      visibility: visible;
+      opacity: 1;
+    }
+    .cube.open .outer {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .inner span {
+      background: rgba(15, 14, 13, 0.78);
+      color: #f3ece1;
+      border: 1px solid rgba(208, 184, 144, 0.45);
+      font-size: 0.76rem;
+      padding: 4px 12px;
+      border-radius: 99px;
+      letter-spacing: 0.08em;
+    }
+
+    /* 閉合狀態 */
+    .front  { transform: translateZ(120px); }
+    .back   { transform: rotateY(180deg) translateZ(120px); }
+    .right  { transform: rotateY(90deg) translateZ(120px); }
+    .left   { transform: rotateY(-90deg) translateZ(120px); }
+    .top    { transform: rotateX(90deg) translateZ(120px); }
+    .bottom { transform: rotateX(-90deg) translateZ(120px); }
+
+    /* 展開狀態（攤平成十字，內裡作品朝向觀眾） */
+    .cube.open .front  { transform: translateZ(0px) rotateY(180deg); }
+    .cube.open .left   { transform: translateX(-240px) translateZ(0px) rotateY(180deg); }
+    .cube.open .right  { transform: translateX(240px) translateZ(0px) rotateY(180deg); }
+    .cube.open .back   { transform: translateX(480px) translateZ(0px) rotateY(180deg); }
+    .cube.open .top    { transform: translateY(-240px) translateZ(0px) rotateX(-180deg); }
+    .cube.open .bottom { transform: translateY(240px) translateZ(0px) rotateX(180deg); }
+
+    /* 控制按鈕 */
+    .controls {
+      display: flex;
+      gap: 12px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    button {
+      padding: 10px 28px;
+      border: 1px solid #d0b890;
+      background: #d0b890;
+      color: #161514;
+      border-radius: 99px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    button:hover { background: #e3cfa8; border-color: #e3cfa8; }
+    button.secondary {
+      background: transparent;
+      color: #d0b890;
+      font-weight: 400;
+    }
+    button.secondary:hover { background: rgba(208, 184, 144, 0.12); }
+
+    /* 作品詳情彈窗 */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 9, 8, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal.active { display: flex; }
+    .modal-card {
+      background: #1f1d1b;
+      max-width: 480px;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(208, 184, 144, 0.4);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      display: block;
+      background: #141312;
+    }
+    .modal-body { padding: 22px; }
+    .modal-body h2 {
+      font-size: 1.2rem;
+      color: #f3ece1;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+    .modal-body p {
+      font-size: 0.92rem;
+      line-height: 1.75;
+      color: #c7bfb4;
+    }
+    .close-btn { margin-top: 18px; width: 100%; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>藝術家之書</h1>
+    <div class="meta">中興大學 生管四｜3112047049 陳瑞棋</div>
+    <div class="hint">拖曳旋轉盒身，點擊「打開盒子」查看內裡六面作品</div>
+  </header>
+
+  <div class="stage">
+    <div class="scene" id="scene">
+      <div class="cube" id="cube">
+        <div class="face front" data-id="0">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-2.jpg')"><span>星體與裂縫</span></div>
+        </div>
+        <div class="face back" data-id="1">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-4.jpg')"><span>現身・奇獸</span></div>
+        </div>
+        <div class="face right" data-id="2">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-3.jpg')"><span>殘影・窺視</span></div>
+        </div>
+        <div class="face left" data-id="3">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-5.jpg')"><span>流動・白晝</span></div>
+        </div>
+        <div class="face top" data-id="4">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-1.jpg')"><span>初光・溫度</span></div>
+        </div>
+        <div class="face bottom" data-id="5">
+          <div class="layer outer"></div>
+          <div class="layer inner" style="background-image: url('images/face-6.jpg')"><span>沉澱・微光</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="toggleBtn">打開盒子</button>
+    <button id="resetBtn" class="secondary">重設視角</button>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="modal-card">
+      <img id="modalImg" src="" alt="作品詳情" />
+      <div class="modal-body">
+        <h2 id="modalTitle"></h2>
+        <p id="modalDesc"></p>
+        <button class="close-btn" id="closeModal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const artworks = [
+      {
+        title: "正面｜星體與裂縫",
+        img: "images/face-2.jpg",
+        desc: "結合揉皺的立體球體、纏繞的紅藍綠毛根，以及層疊撕貼的黃紫粉橘色塊。柔和的纖維與不規則的色塊邊界碰撞出童趣又帶有宇宙感的異材質空間，表現想法在腦中不斷聚散、纏繞的動態。"
+      },
+      {
+        title: "背面｜現身・奇獸",
+        img: "images/face-4.jpg",
+        desc: "將雙角獨眼角色直接繪製在粗織麻布上，高彩度的藍身黃角搭配橘紅大嘴，與右面朦朧的網點拓印形成「虛與實」的呼應。布料經緯讓筆觸產生自然毛邊，賦予角色笨拙卻真實的生命力。"
+      },
+      {
+        title: "右面｜殘影・窺視",
+        img: "images/face-3.jpg",
+        desc: "透過網點與顆粒感拓印在紋理紙上，留下一個雙角小怪獸的模糊剪影。黑綠交錯的點狀肌理刻意弱化邊界，讓角色像記憶或夢境裡的殘影，若隱若現卻帶著一點俏皮的注視感。"
+      },
+      {
+        title: "左面｜流動・白晝",
+        img: "images/face-5.jpg",
+        desc: "運用水拓浮水畫技法，讓桃紅、嫩黃、青綠與亮藍在水中自由流淌、暈染。不可預測的波紋凝結在紙面上，描繪情緒明亮、自由奔放且毫無拘束的狀態。"
+      },
+      {
+        title: "頂面｜初光・溫度",
+        img: "images/face-1.jpg",
+        desc: "以質樸的米白粗織布為底，用厚實的紅色毛線手工刺繡出太陽輪廓。斜向交疊的針腳保留了手作的凹凸觸感與時間痕跡，作為掀開盒蓋時的第一眼印象，象徵創作的起點與內在能量。"
+      },
+      {
+        title: "底面｜沉澱・微光",
+        img: "images/face-6.jpg",
+        desc: "同樣採用水拓技法，卻轉為深沉的炭灰黑底，僅在漩渦裂縫中透出一抹桃粉與細藍。放在盒底作為整件作品的收尾，象徵喧鬧過後的內省與靜謐——即使在低谷之中，仍留有色彩流動的餘韻。"
+      }
+    ];
+
+    const cube = document.getElementById("cube");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    let isOpen = false;
+    let rotX = -22, rotY = 32;
+    let isDragging = false, startX, startY, moved = false;
+
+    function updateTransform() {
+      if (isOpen) {
+        cube.style.transform = `translateX(-120px) scale(0.55) rotateX(0deg) rotateY(0deg)`;
+      } else {
+        cube.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      }
+    }
+    updateTransform();
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button") || e.target.closest(".modal")) return;
+      isDragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+    document.addEventListener("pointermove", (e) => {
+      if (!isDragging || isOpen) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      rotY += dx * 0.5;
+      rotX -= dy * 0.5;
+      startX = e.clientX;
+      startY = e.clientY;
+      cube.style.transition = "none";
+      updateTransform();
+    });
+    document.addEventListener("pointerup", () => {
+      isDragging = false;
+      cube.style.transition = "transform 0.9s cubic-bezier(0.22, 1, 0.36, 1)";
+    });
+
+    toggleBtn.addEventListener("click", () => {
+      isOpen = !isOpen;
+      cube.classList.toggle("open", isOpen);
+      toggleBtn.textContent = isOpen ? "蓋上盒子" : "打開盒子";
+      updateTransform();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      isOpen = false;
+      cube.classList.remove("open");
+      toggleBtn.textContent = "打開盒子";
+      rotX = -22; rotY = 32;
+      updateTransform();
+    });
+
+    const modal = document.getElementById("modal");
+    document.querySelectorAll(".face").forEach((face) => {
+      face.addEventListener("click", () => {
+        if (moved || !isOpen) return;
+        const data = artworks[face.dataset.id];
+        document.getElementById("modalImg").src = data.img;
+        document.getElementById("modalTitle").textContent = data.title;
+        document.getElementById("modalDesc").textContent = data.desc;
+        modal.classList.add("active");
+      });
+    });
+    document.getElementById("closeModal").addEventListener("click", () => modal.classList.remove("active"));
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("active");
+    });
+  </script>
+</body>
+</html>
