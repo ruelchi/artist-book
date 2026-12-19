@@ -65,6 +65,7 @@
       cursor: grab;
       overflow: visible;
       flex-shrink: 0;
+      touch-action: none; /* 手機上拖曳旋轉時不觸發頁面捲動 */
     }
     .scene:active { cursor: grabbing; }
 
@@ -155,6 +156,8 @@
     /* 控制按鈕 */
     .controls {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 12px;
       z-index: 10;
       flex-shrink: 0;
@@ -165,6 +168,7 @@
       background: #d0b890;
       color: #161514;
       border-radius: 99px;
+      font-family: inherit;
       font-size: 0.9rem;
       font-weight: 600;
       letter-spacing: 0.08em;
@@ -172,6 +176,10 @@
       transition: all 0.25s;
     }
     button:hover { background: #e3cfa8; border-color: #e3cfa8; }
+    button:focus-visible {
+      outline: 2px solid #f3ece1;
+      outline-offset: 2px;
+    }
     button.secondary {
       background: transparent;
       color: #d0b890;
@@ -179,7 +187,7 @@
     }
     button.secondary:hover { background: rgba(208, 184, 144, 0.12); }
 
-    /* 作品詳情彈窗 */
+    /* 作品詳情／創作理念彈窗 */
     .modal {
       position: fixed;
       inset: 0;
@@ -195,10 +203,12 @@
       background: #1f1d1b;
       max-width: 480px;
       width: 100%;
+      max-height: 90dvh;   /* 小螢幕時內容可捲動，不會被切掉 */
+      overflow-y: auto;
       border-radius: 12px;
-      overflow: hidden;
       border: 1px solid rgba(208, 184, 144, 0.4);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      user-select: text;
     }
     .modal-card img {
       width: 100%;
@@ -219,6 +229,7 @@
       line-height: 1.75;
       color: #c7bfb4;
     }
+    .modal-body p + p { margin-top: 12px; }
     .close-btn { margin-top: 18px; width: 100%; }
   </style>
 </head>
@@ -227,7 +238,7 @@
   <header>
     <h1>藝術家之書</h1>
     <div class="meta">中興大學 生管四｜3112047049 陳瑞棋</div>
-    <div class="hint">拖曳旋轉盒身，點擊「打開盒子」查看內裡六面作品</div>
+    <div class="hint" id="hint">拖曳旋轉盒身，點擊「打開盒子」查看內裡六面作品</div>
   </header>
 
   <div class="stage" id="stage">
@@ -263,6 +274,7 @@
 
   <div class="controls">
     <button id="toggleBtn">打開盒子</button>
+    <button id="aboutBtn" class="secondary">創作理念</button>
     <button id="resetBtn" class="secondary">重設視角</button>
   </div>
 
@@ -271,13 +283,22 @@
       <img id="modalImg" src="" alt="作品詳情" />
       <div class="modal-body">
         <h2 id="modalTitle"></h2>
-        <p id="modalDesc"></p>
+        <div id="modalDesc"></div>
         <button class="close-btn" id="closeModal">關閉</button>
       </div>
     </div>
   </div>
 
   <script>
+    /* ====== 整體創作理念（以下為草稿，請依自己的想法修改）====== */
+    const ABOUT = {
+      title: "創作理念",
+      paras: [
+        "《藝術家之書》以正方體作品盒為載體，將六件作品收進一個可旋轉、可開啟的盒子。外盒刻意保持素黑沉靜，打開之後才展開色彩、紋理與角色，如同把腦中紛亂的思緒先收納起來，再一面一面攤開。",
+        "作品運用拓印、水拓、毛根、刺繡與粗織布等媒材，探索偶然性與手作的時間痕跡：從頂面〈初光・溫度〉的創作起點出發，經過思緒的纏繞、角色的現身與殘影、情緒的奔放流動，最後以底面〈沉澱・微光〉收束，在喧鬧之後歸於靜謐與內省。"
+      ]
+    };
+
     const artworks = [
       {
         title: "正面｜星體與裂縫",
@@ -315,6 +336,12 @@
     const cube = document.getElementById("cube");
     const toggleBtn = document.getElementById("toggleBtn");
     const resetBtn = document.getElementById("resetBtn");
+    const aboutBtn = document.getElementById("aboutBtn");
+    const hint = document.getElementById("hint");
+
+    const HINT_CLOSED = "拖曳旋轉盒身，點擊「打開盒子」查看內裡六面作品";
+    const HINT_OPEN = "點擊任一面作品，查看創作說明";
+
     let isOpen = false;
     let rotX = -22, rotY = 32;
     let isDragging = false, startX, startY, moved = false;
@@ -366,6 +393,7 @@
       isOpen = !isOpen;
       cube.classList.toggle("open", isOpen);
       toggleBtn.textContent = isOpen ? "蓋上盒子" : "打開盒子";
+      hint.textContent = isOpen ? HINT_OPEN : HINT_CLOSED;
       updateTransform();
       if (isOpen) {
         requestAnimationFrame(() => { stage.scrollLeft = 0; });
@@ -376,25 +404,62 @@
       isOpen = false;
       cube.classList.remove("open");
       toggleBtn.textContent = "打開盒子";
+      hint.textContent = HINT_CLOSED;
       rotX = -22; rotY = 32;
       stage.scrollLeft = 0;
       updateTransform();
     });
 
+    /* ====== 彈窗 ====== */
     const modal = document.getElementById("modal");
+    const modalImg = document.getElementById("modalImg");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDesc = document.getElementById("modalDesc");
+
+    function openModal() {
+      modal.classList.add("active");
+      modal.querySelector(".modal-card").scrollTop = 0;
+    }
+    function closeModal() {
+      modal.classList.remove("active");
+    }
+
+    // 點擊作品面 → 作品說明
     document.querySelectorAll(".face").forEach((face) => {
       face.addEventListener("click", () => {
         if (moved || !isOpen) return;
         const data = artworks[face.dataset.id];
-        document.getElementById("modalImg").src = data.img;
-        document.getElementById("modalTitle").textContent = data.title;
-        document.getElementById("modalDesc").textContent = data.desc;
-        modal.classList.add("active");
+        modalImg.style.display = "";
+        modalImg.src = data.img;
+        modalImg.alt = data.title;
+        modalTitle.textContent = data.title;
+        modalDesc.innerHTML = "";
+        const p = document.createElement("p");
+        p.textContent = data.desc;
+        modalDesc.appendChild(p);
+        openModal();
       });
     });
-    document.getElementById("closeModal").addEventListener("click", () => modal.classList.remove("active"));
+
+    // 創作理念
+    aboutBtn.addEventListener("click", () => {
+      modalImg.style.display = "none";
+      modalTitle.textContent = ABOUT.title;
+      modalDesc.innerHTML = "";
+      ABOUT.paras.forEach((text) => {
+        const p = document.createElement("p");
+        p.textContent = text;
+        modalDesc.appendChild(p);
+      });
+      openModal();
+    });
+
+    document.getElementById("closeModal").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.remove("active");
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
     });
   </script>
 </body>
